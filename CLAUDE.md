@@ -15,12 +15,21 @@ An MCP server (stdio transport) that wraps the Sigfox cloud API (`https://api.si
 
 The server ships two ways from the same `tsc` output: as the npm package `sigfox-mcp` (run with `npx -y sigfox-mcp`; `bin` points at `dist/index.js`, and only `dist/` is published) and as an MCPB bundle for Claude Desktop.
 
-To release:
+Releases are automated by [.github/workflows/release.yml](.github/workflows/release.yml). To release:
 
 1. Bump the version in **both** [package.json](package.json) and [manifest.json](manifest.json). The server reads its own version from `package.json` at runtime, so nothing in `src/` needs editing.
 2. If tools were added or removed, update the `tools` list in [manifest.json](manifest.json).
-3. Merge to `main`, then run `pnpm publish` from `main` (needs `npm login` first). A published version can never be overwritten.
-4. Tag `v<version>`, run `pnpm build:mcpb`, and attach the `.mcpb` file to a GitHub Release.
+3. Merge to `main`.
+4. Tag that commit on `main` as `v<version>` and push the tag. The workflow then:
+   - fails unless the tag, `package.json` and `manifest.json` versions all match and the tagged commit is on `main`;
+   - packs with `pnpm pack` and publishes the tarball with `npm publish --provenance` via npm trusted publishing (OIDC; no npm token secret). It runs npm outside the repo because `devEngines` makes npm fail inside it;
+   - runs `pnpm build:mcpb` and creates a GitHub Release for the tag with the `.mcpb` attached.
+
+   Each publish step is skipped if already done (version already on npm, Release already exists), so re-running the workflow is safe.
+
+A published npm version can never be overwritten: verify before tagging. To check the package locally, run `pnpm pack`, then start the tarball under the MCP Inspector from the same directory: `pnpm dlx @modelcontextprotocol/inspector@2.0.0 --web npx -y ./sigfox-mcp-<version>.tgz -e SIGFOX_LOGIN=$SIGFOX_LOGIN -e SIGFOX_PASSWORD=$SIGFOX_PASSWORD`.
+
+The npm side needs a one-time setup: on npmjs.com, under the `sigfox-mcp` package's settings, add a trusted publisher for GitHub Actions with repository `nightswinger/sigfox-mcp` and workflow `release.yml`. Version 1.3.0 was published by hand before this workflow existed.
 
 ## Architecture
 
